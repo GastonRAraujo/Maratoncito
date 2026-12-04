@@ -38,3 +38,24 @@ jobs:
         run: docker build -t maratoncito:test .
       - name: Check browser JavaScript syntax
         run: node --check frontend/main.js
+
+  docker-arm64:
+    name: Build and smoke test container (ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build container
+        run: docker compose build maratoncito
+      - name: Start container and check HTTP health
+        run: |
+          docker compose up --no-build --wait --wait-timeout 90 maratoncito
+          curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8000/health
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs --no-color maratoncito
+      - name: Remove test container and database volume
+        if: always()
+        run: docker compose down --volumes
